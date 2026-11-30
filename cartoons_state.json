@@ -1,8 +1,8 @@
 {
  "next_new": 8,
- "next_word": 3,
+ "next_word": 4,
  "old_done": [],
- "last_kind": "new",
+ "last_kind": "word",
  "history": [
   {
    "date": "2026-11-04",
@@ -105,6 +105,14 @@
    "key": "promo:2026-48",
    "results": {
     "youtube": "✅ https://youtube.com/shorts/D7fPeYUV9aU",
+    "instagram": "⏭ пропущено: нет IG_USER_ID / IG_ACCESS_TOKEN"
+   }
+  },
+  {
+   "date": "2026-11-30",
+   "key": "word:3",
+   "results": {
+    "youtube": "✅ https://youtube.com/shorts/gGfdvIt6D6A",
     "instagram": "⏭ пропущено: нет IG_USER_ID / IG_ACCESS_TOKEN"
    }
   }
