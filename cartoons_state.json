@@ -1,8 +1,8 @@
 {
- "next_new": 8,
+ "next_new": 9,
  "next_word": 4,
  "old_done": [],
- "last_kind": "word",
+ "last_kind": "new",
  "history": [
   {
    "date": "2026-11-04",
@@ -113,6 +113,14 @@
    "key": "word:3",
    "results": {
     "youtube": "✅ https://youtube.com/shorts/gGfdvIt6D6A",
+    "instagram": "⏭ пропущено: нет IG_USER_ID / IG_ACCESS_TOKEN"
+   }
+  },
+  {
+   "date": "2026-12-02",
+   "key": "dialog:8",
+   "results": {
+    "youtube": "✅ https://youtube.com/shorts/LIbdEGhF0lw",
     "instagram": "⏭ пропущено: нет IG_USER_ID / IG_ACCESS_TOKEN"
    }
   }
