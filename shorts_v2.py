@@ -861,9 +861,21 @@ def tts_plan(n, lesson):
     return split_word_occurrences(s, word, lesson["ar"])
 
 
+# Один вызов ffmpeg/ffprobe не дольше 4 минут: с 17 дек сборка «Слова дня»
+# зависала на ffmpeg до отмены всего запуска (30 мин) и ролики не выходили.
+CMD_TIMEOUT = int(os.environ.get("SHORTS_CMD_TIMEOUT", "240"))
+
+
 def run(*cmd):
-    p = subprocess.run(list(cmd), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+    try:
+        p = subprocess.run(list(cmd), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace",
+                           timeout=CMD_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        print(f"  {cmd[0]}: не уложился в {CMD_TIMEOUT} сек — прерван",
+              flush=True)
+        p = subprocess.CompletedProcess(list(cmd), 124, "",
+                                        f"timeout {CMD_TIMEOUT}s")
     return p
 
 

@@ -1,11 +1,17 @@
-name: Ежедневный шортс (v2) + мультики через день
+name: Ежедневный шортс «Слово дня» (v2)
 
 on:
   schedule:
     - cron: "0 8 * * *"   # 08:00 UTC = 11:00 по времени пользователя (UTC+3)
-  # Через день: чётный день — «Слово дня» (этот конвейер, shorts_v2), нечётный — мультик-диалог
-  # из tg-promo-agent (shorts/episodes/dialog_NNN.json, с озвучкой). Очередь мультиков — cartoons_state.json.
+  # С 26.12.2026 на YouTube «Arabic for Everyone» каждый день только «Слово дня» (shorts_v2).
+  # Мультики (диалоги, мультяшное «Слово дня», реклама курса) на YouTube больше не идут —
+  # они выходят только в Telegram-канал через автопостинг tg-promo-agent (autopost.yml).
   workflow_dispatch:        # + кнопка ручного запуска
+    inputs:
+      dry_run:
+        description: "Только собрать ролик и проверить (без публикации на YouTube)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write           # коммитим shorts2_state.json обратно
@@ -36,46 +42,11 @@ jobs:
           done
           ffmpeg -version | head -1
 
-      - name: Чей сегодня день — «Слово дня» или мультик?
-        id: day
-        run: |
-          TODAY=$(date -u +%F)
-          # Не больше одного ролика в день: если мультик сегодня уже вышел (например, ручной запуск) — пропуск
-          if python -c "import json,sys;h=json.load(open('cartoons_state.json')).get('history',[]);sys.exit(0 if h and h[-1]['date']=='$TODAY' else 1)" 2>/dev/null; then
-            echo "kind=none" >> "$GITHUB_OUTPUT"; echo "Сегодня мультик уже опубликован — пропуск"
-          elif [ "$(date -u +%u)" = "6" ]; then echo "kind=promo" >> "$GITHUB_OUTPUT"   # суббота — реклама курса
-          elif [ $(( $(date -u +%s) / 86400 % 2 )) -eq 0 ]; then echo "kind=word" >> "$GITHUB_OUTPUT"
-          else echo "kind=cartoon" >> "$GITHUB_OUTPUT"; fi
-          echo "Сегодня: $(( $(date -u +%s) / 86400 % 2 ))"
-
       - name: Устанавливаем python-библиотеки
         run: pip install pillow arabic-reshaper python-bidi requests edge-tts numpy
 
-      - name: Забираем мультики из tg-promo-agent
-        if: steps.day.outputs.kind == 'cartoon' || steps.day.outputs.kind == 'promo'
-        uses: actions/checkout@v4
-        with:
-          repository: tomasaloi1955-crypto/tg-promo-agent
-          path: cartoons
-
-      - name: Мультик дня (диалог или «Слово дня») → YouTube (и Instagram, если подключён)
-        if: steps.day.outputs.kind == 'cartoon' || steps.day.outputs.kind == 'promo'
-        env:
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_MADE_FOR_KIDS: "true"
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_TOKEN }}
-          IG_GRAPH_HOST: ${{ secrets.IG_API_HOST || 'graph.instagram.com' }}
-          TG_CHANNEL: myarabicl
-        run: |
-          sudo apt-get install -y -q --no-install-recommends libfribidi0 libraqm0 || true
-          if [ "${{ steps.day.outputs.kind }}" = "promo" ]; then KINDS=promo; else KINDS=cartoons; fi   # диалог и «Слово дня» по очереди
-          python cartoons/shorts/autopost.py --only youtube,instagram --kinds $KINDS --state cartoons_state.json
-
       - name: Собираем шортс дня и постим на YouTube
-        if: steps.day.outputs.kind == 'word'
+        timeout-minutes: 25
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
@@ -91,12 +62,23 @@ jobs:
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
           TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
           TIKTOK_DIRECT: ${{ secrets.TIKTOK_DIRECT }}
-        run: python autopost_shorts2.py
+          SHORTS_DRY: ${{ inputs.dry_run && '1' || '' }}
+        run: python -u autopost_shorts2.py
+
+      - name: Проверочный ролик — в артефакты
+        if: inputs.dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-check
+          path: build/shorts_v2/short_*.mp4
+          if-no-files-found: warn
 
       - name: Сохраняем журнал публикаций
+        if: always() && !inputs.dry_run
         run: |
           git config user.name "autopost-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add shorts2_state.json cartoons_state.json 2>/dev/null || git add shorts2_state.json
+          git add shorts2_state.json
           git diff --cached --quiet || git commit -m "Шортс опубликован, очередь +1"
+          git pull --rebase -q || true
           git push
